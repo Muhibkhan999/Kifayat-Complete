@@ -18,3 +18,11 @@ expertMode = true
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 20000
+
+[userenv]
+
+[userenv.shared]
+EMAIL_PASS = "prkq egwf zncv assf"
+EMAIL_USER = "Aaliyan12345ilf@gmail.com"
+JWT_SECRET = "4e6d4eca9ffba84afaa47fc52159d0154b18b4e6de4fa481fb32fa356ae7593245e4a9d10b2b47c481548fdbc80e8b28587dfa6b8faa1bcc07d3dc33805daa5c"
+MONGODB_URI = "mongodb+srv://aaliyan12345ilf_db_user:cyWbi3iS58zASyZG@kifayatcluster.3ya8156.mongodb.net/?appName=kifayatCluster"

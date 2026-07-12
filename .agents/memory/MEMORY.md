@@ -1,0 +1,1 @@
+- [Kifayat architecture](kifayat-architecture.md) — full-stack e-commerce app; Wouter router, JWT cookie auth, Vite /api proxy to port 8080, localStorage cart.
