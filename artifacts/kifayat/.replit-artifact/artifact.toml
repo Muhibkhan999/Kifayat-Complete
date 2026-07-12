@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "Kifayat"
+version = "1.0.0"
+id = "artifacts/kifayat"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21012
+
+[services.development]
+run = "pnpm --filter @workspace/kifayat run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/kifayat", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/kifayat/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21012"
+BASE_PATH = "/"
