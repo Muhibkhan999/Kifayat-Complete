@@ -10,6 +10,9 @@ import { cart } from "@/lib/cart-store";
 import { toast } from "sonner";
 import { ReviewsSection } from "@/components/shop/ReviewsAndQA";
 import { WishlistButton } from "@/components/shop/WishlistButton";
+import { useQuery } from "@tanstack/react-query";
+import { api, type ApiProduct } from "@/lib/api";
+import { resolveImage } from "@/lib/product-image-map";
 
 const Lightbox = lazy(() => import("@/components/shop/Lightbox").then((m) => ({ default: m.Lightbox })));
 
@@ -21,8 +24,33 @@ function Cell({ className = "", children, pad = true, delay = 0 }: { className?:
   );
 }
 
+function mapApiToSeed(p: ApiProduct): Product {
+  return {
+    id: p._id,
+    name: p.name,
+    slug: p.slug || p._id,
+    price: p.retailPrice,
+    rating: 0,
+    reviews: 0,
+    image: resolveImage(p.imageUrl, p.slug),
+    category: p.category,
+    brand: p.category,
+    stock: p.stock,
+    description: p.description || "",
+    features: [],
+  };
+}
+
 export default function ProductDetailPage({ slug }: { slug: string }) {
-  const product = getProduct(slug);
+  const { data: apiData } = useQuery({
+    queryKey: ["product", slug],
+    queryFn: () => api.get<{ product: ApiProduct }>(`/products/slug/${slug}`),
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  const apiProduct = apiData?.product ? mapApiToSeed(apiData.product) : null;
+  const product = apiProduct || getProduct(slug);
   const [qty, setQty] = useState(1);
   const [activeImg, setActiveImg] = useState(0);
   const [lightbox, setLightbox] = useState<number | null>(null);
