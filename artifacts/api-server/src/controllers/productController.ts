@@ -1,4 +1,6 @@
 import type { Request, Response } from "express";
+import { Readable } from "stream";
+import csvParser from "csv-parser";
 import Product from "../models/Product.js";
 import Category from "../models/Category.js";
 import Settings from "../models/Settings.js";
@@ -194,84 +196,208 @@ export const createProduct = async (req: Request, res: Response) => {
   }
 };
 
-// ── POST /api/products/upload-csv (admin) ─────────────────────────────────────
-const parseCSV = (buffer: Buffer): Record<string, string>[] => {
-  const text = buffer.toString("utf8");
-  const lines = text.split(/\r?\n/).filter(Boolean);
-  if (lines.length < 2) return [];
-  const headers = lines[0].split(",").map((h) => h.trim().replace(/^"|"$/g, ""));
-  return lines.slice(1).map((line) => {
-    const vals: string[] = [];
-    let inQuote = false, cur = "";
-    for (const ch of line) {
-      if (ch === '"') { inQuote = !inQuote; }
-      else if (ch === "," && !inQuote) { vals.push(cur); cur = ""; }
-      else cur += ch;
-    }
-    vals.push(cur);
-    const row: Record<string, string> = {};
-    headers.forEach((h, i) => { row[h] = (vals[i] || "").trim().replace(/^"|"$/g, ""); });
-    return row;
-  });
+// ── CSV helpers (ported directly from original kifayat-backend) ───────────────
+
+const norm = (s: string) => (s || "").toLowerCase().replace(/[\s\-_()/?]+/g, "");
+
+const slugify = (name: string) => {
+  if (!name) return "";
+  return name.toString().toLowerCase().trim()
+    .replace(/[^\w\s-]/g, "").replace(/[\s_]+/g, "-").replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "").substring(0, 200) || "product";
 };
 
-const pick = (row: Record<string, string>, ...keys: string[]): string => {
-  for (const k of keys) if (row[k] !== undefined && row[k] !== "") return row[k];
+const decodeEntities = (str: string) => {
+  if (!str) return "";
+  return str
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#039;/g, "'")
+    .replace(/&#x27;/g, "'").replace(/&#x2F;/g, "/");
+};
+
+const takeFirst = (val: string) => {
+  if (!val) return "";
+  return val.split(",")[0].trim();
+};
+
+const pickRow = (row: Record<string, string>, ...variants: string[]): string => {
+  const r: Record<string, string> = {};
+  Object.keys(row).forEach((k) => { r[norm(k)] = (row[k] || "").trim(); });
+  for (const v of variants) {
+    const val = r[norm(v)];
+    if (val !== undefined && val !== "") return val;
+  }
   return "";
 };
 
+const parseNum = (str: string) => {
+  const n = parseFloat((str || "").replace(/[^0-9.]/g, ""));
+  return isNaN(n) || n < 0 ? 0 : n;
+};
+
+const parseIntSafe = (str: string) => {
+  const n = parseInt((str || "").replace(/[^0-9]/g, ""), 10);
+  return isNaN(n) || n < 0 ? 0 : n;
+};
+
+// Stream-based CSV parser using csv-parser (same as original repo)
+const parseCSVBuffer = (buffer: Buffer): Promise<Record<string, string>[]> =>
+  new Promise((resolve, reject) => {
+    const rows: Record<string, string>[] = [];
+    Readable.from(buffer.toString("utf8"))
+      .pipe(csvParser({ skipComments: true }))
+      .on("data", (row: Record<string, string>) => rows.push(row))
+      .on("end", () => resolve(rows))
+      .on("error", reject);
+  });
+
+const mapRow = (row: Record<string, string>, batch: string) => {
+  const type = pickRow(row, "Type", "product_type", "type");
+  if (type && type.toLowerCase() === "variation") return null;
+
+  const name = pickRow(row, "Product Title", "title", "name", "product_name", "product title", "item_name", "product", "item");
+  if (!name) return null;
+
+  const rawPrice = pickRow(row, "Regular price", "regular price", "Suggested Retail Price (PKR)", "suggested retail price", "retail price", "selling price", "price", "mrp", "sale price");
+
+  const inStockFlag = pickRow(row, "In stock?", "in stock");
+  const stockQty = pickRow(row, "Stock Quantity", "stock", "quantity", "qty", "inventory", "available", "units");
+  const parsedQty = parseIntSafe(stockQty);
+  const stockValue = stockQty !== "" ? parsedQty : (inStockFlag === "1" || inStockFlag === "yes" ? 1 : 0);
+
+  const rawCategory = pickRow(row, "Categories", "categories", "Category", "type", "department", "section", "cat", "group");
+  const rawImages = pickRow(row, "Images", "images", "Image URL", "image url", "image", "img", "img_url", "photo", "picture", "thumbnail", "image_link");
+  const rawDesc = pickRow(row, "Description", "desc", "details", "about", "info", "summary", "Short description", "short description");
+
+  return {
+    productId: pickRow(row, "ID", "Product ID", "product id", "id", "product_id", "pid"),
+    sku: pickRow(row, "SKU", "sku code", "sku_code", "article_no", "code", "barcode"),
+    name,
+    description: decodeEntities(rawDesc),
+    wholesalePrice: parseNum(rawPrice),
+    retailPrice: 0,
+    stock: stockValue,
+    originalStock: stockValue,
+    category: rawCategory ? rawCategory.split(",")[0].split(">")[0].trim() : "Uncategorized",
+    imageUrl: takeFirst(rawImages),
+    weight: parseNum(pickRow(row, "Weight (kg)", "weight", "weight kg", "wt", "wt_kg")),
+    salesCount: 0,
+    uploadBatch: batch,
+    stockOutAt: null as Date | null,
+    slug: "",
+  };
+};
+
+// ── POST /api/products/upload-csv (admin) ─────────────────────────────────────
 export const uploadCSV = async (req: Request, res: Response) => {
   try {
-    if (!req.file) return res.status(400).json({ success: false, message: "No CSV file attached." });
-    const rows = parseCSV(req.file.buffer);
-    if (!rows.length) return res.status(400).json({ success: false, message: "CSV is empty or unreadable." });
+    if (!req.file) {
+      return res.status(400).json({ success: false, message: "No CSV file attached." });
+    }
 
+    let rows: Record<string, string>[];
+    try {
+      rows = await parseCSVBuffer(req.file.buffer);
+    } catch {
+      return res.status(400).json({ success: false, message: "Could not parse CSV. Make sure the file is valid." });
+    }
+
+    if (!rows.length) {
+      return res.status(400).json({ success: false, message: "The CSV file is empty." });
+    }
+
+    const batch = new Date().toISOString();
+    const parsed = rows.map((r) => mapRow(r, batch)).filter(Boolean) as NonNullable<ReturnType<typeof mapRow>>[];
+
+    if (!parsed.length) {
+      return res.status(400).json({ success: false, message: 'No valid rows found. Ensure CSV has a "Product Title" or "name" column.' });
+    }
+
+    // Load pricing settings
     const existingSettings = await Settings.findOne({});
     const catPricing: Record<string, number> = existingSettings?.categoryPricing instanceof Map
       ? Object.fromEntries(existingSettings.categoryPricing as Map<string, number>)
-      : {};
+      : (existingSettings?.categoryPricing as Record<string, number>) || {};
+    const globalPricing: number | null = existingSettings?.globalPricing ?? null;
 
-    const batch = new Date().toISOString();
+    // Auto-create categories
+    const uniqueCategories = [...new Set(parsed.map((p) => p.category).filter(Boolean))];
+    for (const catName of uniqueCategories) {
+      await Category.findOneAndUpdate(
+        { name: catName },
+        { $setOnInsert: { name: catName, slug: catName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") } },
+        { upsert: true, new: true },
+      );
+    }
+
+    // Merge: update existing by SKU/productId, insert new
     let inserted = 0, updated = 0;
+    for (const p of parsed) {
+      const existing = p.sku
+        ? await Product.findOne({ sku: p.sku })
+        : p.productId
+          ? await Product.findOne({ productId: p.productId })
+          : null;
 
-    for (const row of rows) {
-      const name = pick(row, "Product Title", "product title", "title", "name", "Name");
-      if (!name) continue;
-      const rawCat = pick(row, "Category", "category", "Type", "type", "section");
-      const category = rawCat ? rawCat.split(",")[0].split(">")[0].trim() : "Uncategorized";
-      const wholesalePrice = parseFloat(pick(row, "Price", "price", "Wholesale Price", "wholesale_price", "cost")) || 0;
-      const stock = parseInt(pick(row, "Stock", "stock", "Quantity", "quantity", "qty", "Inventory")) || 0;
-      const sku = pick(row, "SKU", "sku", "code", "barcode");
-      const imageUrl = pick(row, "Images", "images", "Image URL", "image url", "image", "img");
-      const description = pick(row, "Description", "desc", "details", "about");
-
-      const pct = catPricing[category] ? catPricing[category] / 100 : null;
-      const retailPrice = pct !== null ? Math.ceil(wholesalePrice * (1 + pct)) : wholesalePrice;
-      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-
-      // Upsert by SKU first, then by name
-      const existing = sku ? await Product.findOne({ sku }) : await Product.findOne({ name });
       if (existing) {
-        existing.stock = stock;
-        existing.wholesalePrice = wholesalePrice;
-        existing.retailPrice = retailPrice;
-        existing.uploadBatch = batch;
-        if (imageUrl && !existing.imageUrl) existing.imageUrl = imageUrl;
-        if (description && !existing.description) existing.description = description;
-        await existing.save();
+        p.salesCount = existing.salesCount;
+        if (p.stock > 0) p.stockOutAt = null;
+        p.slug = slugify(p.name) || existing.slug;
+        await Product.updateOne({ _id: existing._id }, { $set: p });
         updated++;
       } else {
-        await Product.create({ name, slug, description, wholesalePrice, retailPrice, stock, originalStock: stock, category, imageUrl, sku, uploadBatch: batch });
-        // auto-create category
-        await Category.findOneAndUpdate({ name: category }, { $setOnInsert: { name: category, slug: category.toLowerCase().replace(/[^a-z0-9]+/g, "-") } }, { upsert: true });
+        // Apply pricing: category % takes priority, then global %, else keep imported price
+        const catPct = catPricing[p.category];
+        if (catPct && p.wholesalePrice > 0) {
+          p.retailPrice = Math.round(p.wholesalePrice * (1 + catPct / 100));
+        } else if (globalPricing && p.wholesalePrice > 0) {
+          p.retailPrice = Math.round(p.wholesalePrice * (1 + globalPricing / 100));
+        }
+        if (p.stock > 0) p.stockOutAt = null;
+        p.slug = slugify(p.name);
+        await Product.create(p);
         inserted++;
       }
     }
 
-    return res.json({ success: true, message: `Imported ${rows.length} rows: ${inserted} new, ${updated} updated.`, inserted, updated });
+    // Handle report period (start 30-day tracking on first upload)
+    const now = new Date();
+    if (!existingSettings || !existingSettings.periodStart) {
+      const periodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+      const allProducts = await Product.find({});
+      const snapshot: Record<string, number> = {};
+      allProducts.forEach((p) => { snapshot[p._id.toString()] = p.salesCount; });
+      await Settings.findOneAndUpdate(
+        {},
+        { periodNumber: 1, periodStart: now, periodEnd, salesSnapshot: snapshot },
+        { upsert: true, new: true },
+      );
+    } else {
+      // Add any new products to snapshot
+      const snapshot: Record<string, number> = (existingSettings.salesSnapshot as Record<string, number>) || {};
+      const allProducts = await Product.find({});
+      let newCount = 0;
+      allProducts.forEach((p) => {
+        if (snapshot[p._id.toString()] === undefined) {
+          snapshot[p._id.toString()] = p.salesCount;
+          newCount++;
+        }
+      });
+      if (newCount > 0) await Settings.findOneAndUpdate({}, { salesSnapshot: snapshot });
+    }
+
+    const totalProducts = await Product.countDocuments({});
+    return res.status(200).json({
+      success: true,
+      message: `${inserted} new products added, ${updated} existing updated. Total: ${totalProducts} products.`,
+      count: totalProducts,
+      inserted,
+      updated,
+      batch,
+    });
   } catch (err) {
     console.error("uploadCSV error:", err);
-    return res.status(500).json({ success: false, message: "Failed to process CSV." });
+    return res.status(500).json({ success: false, message: "Server error while processing CSV." });
   }
 };
 
