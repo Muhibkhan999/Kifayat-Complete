@@ -18,6 +18,7 @@ import SearchPage from "@/pages/search";
 import AboutPage from "@/pages/about";
 import ContactPage from "@/pages/contact";
 import { ShippingPolicyPage, ReturnPolicyPage, PrivacyPage, TermsPage } from "@/pages/legal";
+import AdminPage from "@/pages/admin";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -52,6 +53,7 @@ export default function App() {
         <Route path="/return-policy" component={ReturnPolicyPage} />
         <Route path="/privacy" component={PrivacyPage} />
         <Route path="/terms" component={TermsPage} />
+        <Route path="/admin" component={AdminPage} />
         <Route component={NotFound} />
       </Switch>
     </QueryClientProvider>

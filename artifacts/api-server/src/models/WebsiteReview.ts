@@ -1,17 +1,8 @@
-import mongoose, { Document, Schema } from "mongoose";
+import mongoose from "mongoose";
 
-export interface IWebsiteReview extends Document {
-  user: mongoose.Types.ObjectId;
-  userName: string;
-  userEmail: string;
-  rating: number;
-  question: string;
-  answer: string;
-}
-
-const websiteReviewSchema = new Schema<IWebsiteReview>(
+const websiteReviewSchema = new mongoose.Schema(
   {
-    user: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     userName: { type: String, default: "" },
     userEmail: { type: String, default: "" },
     rating: { type: Number, required: true, min: 1, max: 5 },
@@ -21,4 +12,7 @@ const websiteReviewSchema = new Schema<IWebsiteReview>(
   { timestamps: true, collection: "website_reviews" }
 );
 
-export default mongoose.model<IWebsiteReview>("WebsiteReview", websiteReviewSchema);
+websiteReviewSchema.index({ user: 1 });
+websiteReviewSchema.index({ createdAt: -1 });
+
+export default mongoose.model("WebsiteReview", websiteReviewSchema);

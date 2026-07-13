@@ -9,6 +9,10 @@ import productRoutes from "./routes/productRoutes.js";
 import cartRoutes from "./routes/cartRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
 import reviewRoutes from "./routes/reviewRoutes.js";
+import userRoutes from "./routes/userRoutes.js";
+import websiteReviewRoutes from "./routes/websiteReviewRoutes.js";
+import activityLogRoutes from "./routes/activityLogRoutes.js";
+import settingsRoutes from "./routes/settingsRoutes.js";
 import healthRouter from "./routes/health.js";
 
 connectDB();
@@ -41,6 +45,10 @@ app.use("/api/products", productRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/reviews", reviewRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/website-reviews", websiteReviewRoutes);
+app.use("/api/activity-logs", activityLogRoutes);
+app.use("/api/settings", settingsRoutes);
 app.use("/api", healthRouter);
 
 export default app;
