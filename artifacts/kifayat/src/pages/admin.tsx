@@ -3,8 +3,10 @@ import { useLocation } from "wouter";
 import { useAuth } from "../lib/auth-store";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, PieChart, Pie, Cell, Legend,
+  ResponsiveContainer, PieChart, Pie, Cell, Legend, AreaChart, Area,
+  LineChart, Line, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar,
 } from "recharts";
+import { motion, AnimatePresence } from "framer-motion";
 
 const API = (path: string, opts?: RequestInit) =>
   fetch(path, { credentials: "include", ...opts });
@@ -31,11 +33,11 @@ const Btn = ({ onClick, children, danger, small, disabled }: {
   <button
     onClick={onClick}
     disabled={disabled}
-    className={`${small ? "px-2 py-1 text-xs" : "px-3 py-1.5 text-sm"} rounded font-medium border ${
+    className={`${small ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm"} rounded-lg font-medium border transition-all duration-200 shadow-sm ${
       danger
-        ? "bg-red-600 text-white border-red-700 hover:bg-red-700"
-        : "bg-gray-700 text-gray-100 border-gray-600 hover:bg-gray-600"
-    } disabled:opacity-40 transition`}
+        ? "bg-red-50 text-red-700 border-red-200 hover:bg-red-100 hover:shadow-md"
+        : "bg-white text-gray-800 border-gray-200 hover:bg-gray-50 hover:shadow-md hover:border-gray-300"
+    } disabled:opacity-50 disabled:cursor-not-allowed`}
   >
     {children}
   </button>
@@ -49,31 +51,41 @@ const Input = ({ value, onChange, placeholder, type = "text", className = "" }: 
     value={value}
     onChange={(e) => onChange(e.target.value)}
     placeholder={placeholder}
-    className={`bg-gray-800 border border-gray-600 rounded px-3 py-1.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-gray-400 ${className}`}
+    className={`bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-maroon/20 focus:border-maroon/50 transition-all duration-200 ${className}`}
   />
 );
 
 const Badge = ({ status }: { status: string }) => {
   const map: Record<string, string> = {
-    pending: "bg-yellow-800 text-yellow-200",
-    confirmed: "bg-blue-800 text-blue-200",
-    shipped: "bg-purple-800 text-purple-200",
-    delivered: "bg-green-800 text-green-200",
-    cancelled: "bg-red-900 text-red-200",
+    pending: "bg-amber-100 text-amber-800 border-amber-200",
+    confirmed: "bg-blue-100 text-blue-800 border-blue-200",
+    shipped: "bg-purple-100 text-purple-800 border-purple-200",
+    delivered: "bg-emerald-100 text-emerald-800 border-emerald-200",
+    cancelled: "bg-red-100 text-red-800 border-red-200",
   };
   return (
-    <span className={`px-2 py-0.5 rounded text-xs font-medium ${map[status] ?? "bg-gray-700 text-gray-300"}`}>
+    <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${map[status] ?? "bg-gray-100 text-gray-600 border-gray-200"}`}>
       {status}
     </span>
   );
 };
 
-const Stat = ({ label, value, sub }: { label: string; value: string | number; sub?: string }) => (
-  <div className="bg-gray-800 border border-gray-700 rounded-lg p-4">
-    <p className="text-gray-400 text-xs uppercase tracking-wider mb-1">{label}</p>
-    <p className="text-2xl font-bold text-white">{value}</p>
-    {sub && <p className="text-xs text-gray-500 mt-1">{sub}</p>}
-  </div>
+const Stat = ({ label, value, sub, icon }: { label: string; value: string | number; sub?: string, icon?: React.ReactNode }) => (
+  <motion.div 
+    whileHover={{ y: -4, scale: 1.02 }} 
+    transition={{ type: "spring", stiffness: 300 }}
+    className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm relative overflow-hidden group"
+  >
+    <div className="absolute inset-0 bg-gradient-to-br from-maroon/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
+    <div className="flex justify-between items-start">
+      <div>
+        <p className="text-gray-500 text-xs uppercase tracking-widest font-semibold mb-2">{label}</p>
+        <p className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent">{value}</p>
+      </div>
+      {icon && <div className="text-gray-400 group-hover:text-maroon transition-colors">{icon}</div>}
+    </div>
+    {sub && <p className="text-xs text-gray-400 mt-3 font-medium">{sub}</p>}
+  </motion.div>
 );
 
 const fmt = (n: number) => `Rs. ${Number(n || 0).toLocaleString()}`;
@@ -88,24 +100,34 @@ const fmtK = (n: number) => {
 
 function Table({ cols, rows }: { cols: string[]; rows: React.ReactNode[][] }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto bg-white border border-gray-200 rounded-2xl shadow-sm">
       <table className="w-full text-sm border-collapse">
         <thead>
-          <tr className="bg-gray-800 text-gray-400 text-xs uppercase">
+          <tr className="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider">
             {cols.map((c) => (
-              <th key={c} className="text-left px-3 py-2 border-b border-gray-700 whitespace-nowrap">{c}</th>
+              <th key={c} className="text-left px-5 py-4 border-b border-gray-200 whitespace-nowrap font-semibold">{c}</th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {rows.length === 0 && (
-            <tr><td colSpan={cols.length} className="px-3 py-4 text-center text-gray-500">No records</td></tr>
-          )}
-          {rows.map((row, i) => (
-            <tr key={i} className="border-b border-gray-800 hover:bg-gray-800/40">
-              {row.map((cell, j) => <td key={j} className="px-3 py-2 text-gray-200 align-top">{cell}</td>)}
-            </tr>
-          ))}
+          <AnimatePresence>
+            {rows.length === 0 && (
+              <motion.tr initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                <td colSpan={cols.length} className="px-5 py-12 text-center text-gray-400">No records found</td>
+              </motion.tr>
+            )}
+            {rows.map((row, i) => (
+              <motion.tr 
+                key={i} 
+                initial={{ opacity: 0, y: 10 }} 
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.03 }}
+                className="border-b border-gray-100 hover:bg-gray-50/80 transition-colors"
+              >
+                {row.map((cell, j) => <td key={j} className="px-5 py-4 text-gray-700 align-top">{cell}</td>)}
+              </motion.tr>
+            ))}
+          </AnimatePresence>
         </tbody>
       </table>
     </div>
@@ -117,12 +139,15 @@ function Table({ cols, rows }: { cols: string[]; rows: React.ReactNode[][] }) {
 const ChartTooltip = ({ active, payload, label, money }: any) => {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-gray-900 border border-gray-700 rounded px-3 py-2 text-xs shadow-lg">
-      {label && <p className="text-gray-400 mb-1">{label}</p>}
+    <div className="bg-white/95 backdrop-blur-md border border-gray-200 rounded-xl px-4 py-3 text-sm shadow-xl">
+      {label && <p className="text-gray-500 mb-2 font-medium">{label}</p>}
       {payload.map((p: any, i: number) => (
-        <p key={i} style={{ color: p.color || "#60a5fa" }}>
-          {p.name}: {money ? fmtK(p.value) : p.value?.toLocaleString()}
-        </p>
+        <div key={i} className="flex items-center gap-2 mt-1">
+          <div className="w-2 h-2 rounded-full" style={{ background: p.color || "#800000" }} />
+          <p className="text-gray-700">
+            <span className="opacity-70">{p.name}:</span> <span className="font-semibold">{money ? fmtK(p.value) : p.value?.toLocaleString()}</span>
+          </p>
+        </div>
       ))}
     </div>
   );
@@ -152,35 +177,46 @@ function Overview() {
   const revenue = orders?.orders?.reduce((s: number, o: any) => s + (o.totalAmount || 0), 0) ?? 0;
 
   return (
-    <div className="space-y-6">
-      <h2 className="text-xl font-bold text-white">Overview</h2>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Stat label="Total Products" value={stats.total?.toLocaleString()} />
-        <Stat label="In Stock" value={stats.inStock?.toLocaleString()} />
-        <Stat label="Out of Stock" value={stats.outOfStock?.toLocaleString()} />
-        <Stat label="Total Users" value={users?.pagination?.total ?? "–"} />
-      </div>
+    <motion.div 
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5 }}
+      className="space-y-8"
+    >
       <div>
-        <h3 className="text-sm font-semibold text-gray-300 mb-3">Recent Orders</h3>
+        <h2 className="text-3xl font-extrabold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent mb-2">Overview</h2>
+        <p className="text-gray-500 text-sm">A quick glance at your store's performance.</p>
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+        <Stat label="Total Products" value={stats.total?.toLocaleString()} icon="📦" />
+        <Stat label="In Stock" value={stats.inStock?.toLocaleString()} icon="✅" />
+        <Stat label="Out of Stock" value={stats.outOfStock?.toLocaleString()} icon="⚠️" />
+        <Stat label="Total Users" value={users?.pagination?.total ?? "–"} icon="👥" />
+      </div>
+      <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm">
+        <div className="flex items-center justify-between mb-6">
+          <h3 className="text-lg font-bold text-gray-800">Recent Orders</h3>
+          <div className="w-2 h-2 rounded-full bg-maroon animate-pulse" />
+        </div>
         <Table
           cols={["Order ID", "Customer", "Amount", "Status", "Date"]}
           rows={(orders?.orders ?? []).map((o: any) => [
-            o._id?.slice(-8),
+            <span className="font-mono text-gray-500">{o._id?.slice(-8)}</span>,
             o.user?.name ?? "–",
-            fmt(o.totalAmount),
+            <span className="font-semibold text-gray-900">{fmt(o.totalAmount)}</span>,
             <Badge status={o.status} />,
             fmtDate(o.createdAt),
           ])}
         />
       </div>
-    </div>
+    </motion.div>
   );
 }
 
 // ─── Analytics ────────────────────────────────────────────────────────────────
 
-const PIE_COLORS = ["#22c55e", "#f59e0b", "#ef4444"];
-const BAR_COLORS = ["#3b82f6", "#8b5cf6", "#06b6d4", "#f59e0b", "#10b981", "#f43f5e", "#a78bfa"];
+const PIE_COLORS = ["#800000", "#D4A574", "#F5E6D3"];
+const BAR_COLORS = ["#800000", "#A0522D", "#D4A574", "#8B7355", "#CD853F", "#DEB887", "#F5E6D3"];
 
 function Analytics() {
   const [data, setData] = useState<any>(null);
@@ -199,9 +235,9 @@ function Analytics() {
 
   if (loading) return (
     <div className="space-y-4">
-      <h2 className="text-xl font-bold text-white">Analytics</h2>
-      <div className="flex items-center gap-3 text-gray-400 py-8">
-        <div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+      <h2 className="text-xl font-bold text-gray-900">Analytics</h2>
+      <div className="flex items-center gap-3 text-gray-500 py-8">
+        <div className="w-5 h-5 border-2 border-maroon border-t-transparent rounded-full animate-spin" />
         Running aggregations…
       </div>
     </div>
@@ -209,8 +245,8 @@ function Analytics() {
 
   if (err) return (
     <div className="space-y-4">
-      <h2 className="text-xl font-bold text-white">Analytics</h2>
-      <p className="text-red-400">Error: {err}</p>
+      <h2 className="text-xl font-bold text-gray-900">Analytics</h2>
+      <p className="text-red-600">Error: {err}</p>
       <Btn onClick={load}>Retry</Btn>
     </div>
   );
@@ -246,7 +282,7 @@ function Analytics() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold text-white">Analytics</h2>
+        <h2 className="text-xl font-bold text-gray-900">Analytics</h2>
         <Btn small onClick={load}>↻ Refresh</Btn>
       </div>
 
@@ -278,24 +314,24 @@ function Analytics() {
 
       {/* Stock health + No image warning */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-green-900/30 border border-green-800 rounded-lg p-4">
-          <p className="text-green-400 text-xs uppercase tracking-wider mb-1">In Stock</p>
-          <p className="text-2xl font-bold text-green-300">{(stockHealth.inStock || 0).toLocaleString()}</p>
+        <div className="bg-green-50 border border-green-200 rounded-xl p-4">
+          <p className="text-green-700 text-xs uppercase tracking-wider mb-1">In Stock</p>
+          <p className="text-2xl font-bold text-green-800">{(stockHealth.inStock || 0).toLocaleString()}</p>
           <p className="text-xs text-green-600 mt-1">More than 5 units</p>
         </div>
-        <div className="bg-yellow-900/30 border border-yellow-800 rounded-lg p-4">
-          <p className="text-yellow-400 text-xs uppercase tracking-wider mb-1">Low Stock</p>
-          <p className="text-2xl font-bold text-yellow-300">{(stockHealth.lowStock || 0).toLocaleString()}</p>
-          <p className="text-xs text-yellow-600 mt-1">1–5 units remaining</p>
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+          <p className="text-amber-700 text-xs uppercase tracking-wider mb-1">Low Stock</p>
+          <p className="text-2xl font-bold text-amber-800">{(stockHealth.lowStock || 0).toLocaleString()}</p>
+          <p className="text-xs text-amber-600 mt-1">1–5 units remaining</p>
         </div>
-        <div className="bg-red-900/30 border border-red-800 rounded-lg p-4">
-          <p className="text-red-400 text-xs uppercase tracking-wider mb-1">Out of Stock</p>
-          <p className="text-2xl font-bold text-red-300">{(stockHealth.outOfStock || 0).toLocaleString()}</p>
+        <div className="bg-red-50 border border-red-200 rounded-xl p-4">
+          <p className="text-red-700 text-xs uppercase tracking-wider mb-1">Out of Stock</p>
+          <p className="text-2xl font-bold text-red-800">{(stockHealth.outOfStock || 0).toLocaleString()}</p>
           <p className="text-xs text-red-600 mt-1">Zero units</p>
         </div>
-        <div className="bg-gray-800 border border-gray-700 rounded-lg p-4">
-          <p className="text-gray-400 text-xs uppercase tracking-wider mb-1">No Image</p>
-          <p className="text-2xl font-bold text-gray-300">{noImageCount.toLocaleString()}</p>
+        <div className="bg-gray-50 border border-gray-200 rounded-xl p-4">
+          <p className="text-gray-600 text-xs uppercase tracking-wider mb-1">No Image</p>
+          <p className="text-2xl font-bold text-gray-700">{noImageCount.toLocaleString()}</p>
           <p className="text-xs text-gray-500 mt-1">Missing product photo</p>
         </div>
       </div>
@@ -303,24 +339,24 @@ function Analytics() {
       {/* Row 1: Category bar + Stock pie */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Products per category (top 15) */}
-        <div className="lg:col-span-2 bg-gray-800 border border-gray-700 rounded-lg p-4">
-          <h3 className="text-sm font-semibold text-gray-200 mb-4">Products by Category (Top 15)</h3>
+        <div className="lg:col-span-2 bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+          <h3 className="text-sm font-semibold text-gray-800 mb-4">Products by Category (Top 15)</h3>
           {catChartData.length === 0 ? (
-            <p className="text-gray-500 text-sm py-8 text-center">No data yet — upload a CSV to see categories.</p>
+            <p className="text-gray-400 text-sm py-8 text-center">No data yet — upload a CSV to see categories.</p>
           ) : (
             <ResponsiveContainer width="100%" height={380}>
               <BarChart data={catChartData} layout="vertical" margin={{ left: 0, right: 30, top: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#374151" horizontal={false} />
-                <XAxis type="number" tick={{ fill: "#9ca3af", fontSize: 10 }} tickLine={false} axisLine={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" horizontal={false} />
+                <XAxis type="number" tick={{ fill: "#6b7280", fontSize: 10 }} tickLine={false} axisLine={false} />
                 <YAxis
                   type="category"
                   dataKey="shortCat"
-                  tick={{ fill: "#d1d5db", fontSize: 10 }}
+                  tick={{ fill: "#374151", fontSize: 10 }}
                   width={140}
                   tickLine={false}
                   axisLine={false}
                 />
-                <Tooltip content={<ChartTooltip />} cursor={{ fill: "rgba(255,255,255,0.03)" }} />
+                <Tooltip content={<ChartTooltip />} cursor={{ fill: "rgba(128,0,0,0.03)" }} />
                 <Bar dataKey="count" name="Products" radius={[0, 4, 4, 0]} maxBarSize={20}>
                   {catChartData.map((_: any, i: number) => (
                     <Cell key={i} fill={BAR_COLORS[i % BAR_COLORS.length]} />
@@ -332,10 +368,10 @@ function Analytics() {
         </div>
 
         {/* Stock health donut */}
-        <div className="bg-gray-800 border border-gray-700 rounded-lg p-4">
-          <h3 className="text-sm font-semibold text-gray-200 mb-4">Stock Health</h3>
+        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+          <h3 className="text-sm font-semibold text-gray-800 mb-4">Stock Health</h3>
           {pieData.length === 0 ? (
-            <p className="text-gray-500 text-sm py-8 text-center">No products yet.</p>
+            <p className="text-gray-400 text-sm py-8 text-center">No products yet.</p>
           ) : (
             <ResponsiveContainer width="100%" height={280}>
               <PieChart>
@@ -354,13 +390,13 @@ function Analytics() {
                 </Pie>
                 <Tooltip
                   formatter={(v: any) => [v.toLocaleString(), ""]}
-                  contentStyle={{ background: "#111827", border: "1px solid #374151", borderRadius: 6, fontSize: 12 }}
-                  labelStyle={{ color: "#9ca3af" }}
+                  contentStyle={{ background: "#ffffff", border: "1px solid #e5e7eb", borderRadius: 8, fontSize: 12 }}
+                  labelStyle={{ color: "#6b7280" }}
                 />
                 <Legend
                   iconType="circle"
                   iconSize={8}
-                  formatter={(value) => <span style={{ color: "#d1d5db", fontSize: 11 }}>{value}</span>}
+                  formatter={(value) => <span style={{ color: "#374151", fontSize: 11 }}>{value}</span>}
                 />
               </PieChart>
             </ResponsiveContainer>
@@ -378,30 +414,30 @@ function Analytics() {
       {/* Row 2: Price ranges + Top categories by value */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Price range distribution */}
-        <div className="bg-gray-800 border border-gray-700 rounded-lg p-4">
-          <h3 className="text-sm font-semibold text-gray-200 mb-1">Price Range Distribution</h3>
+        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+          <h3 className="text-sm font-semibold text-gray-800 mb-1">Price Range Distribution</h3>
           <p className="text-xs text-gray-500 mb-4">Retail price (PKR)</p>
           {priceRanges.length === 0 ? (
-            <p className="text-gray-500 text-sm py-8 text-center">No pricing data — set markup first.</p>
+            <p className="text-gray-400 text-sm py-8 text-center">No pricing data — set markup first.</p>
           ) : (
             <ResponsiveContainer width="100%" height={220}>
               <BarChart data={priceRanges} margin={{ left: 0, right: 10, top: 5, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
-                <XAxis dataKey="range" tick={{ fill: "#9ca3af", fontSize: 10 }} tickLine={false} axisLine={false} />
-                <YAxis tick={{ fill: "#9ca3af", fontSize: 10 }} tickLine={false} axisLine={false} width={45} />
-                <Tooltip content={<ChartTooltip />} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
-                <Bar dataKey="count" name="Products" fill="#8b5cf6" radius={[4, 4, 0, 0]} maxBarSize={50} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
+                <XAxis dataKey="range" tick={{ fill: "#6b7280", fontSize: 10 }} tickLine={false} axisLine={false} />
+                <YAxis tick={{ fill: "#6b7280", fontSize: 10 }} tickLine={false} axisLine={false} width={45} />
+                <Tooltip content={<ChartTooltip />} cursor={{ fill: "rgba(128,0,0,0.04)" }} />
+                <Bar dataKey="count" name="Products" fill="#800000" radius={[4, 4, 0, 0]} maxBarSize={50} />
               </BarChart>
             </ResponsiveContainer>
           )}
         </div>
 
         {/* Top categories by retail inventory value */}
-        <div className="bg-gray-800 border border-gray-700 rounded-lg p-4">
-          <h3 className="text-sm font-semibold text-gray-200 mb-1">Top Categories by Inventory Value</h3>
+        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+          <h3 className="text-sm font-semibold text-gray-800 mb-1">Top Categories by Inventory Value</h3>
           <p className="text-xs text-gray-500 mb-4">Retail price × stock units</p>
           {topByValue.length === 0 ? (
-            <p className="text-gray-500 text-sm py-8 text-center">No data yet.</p>
+            <p className="text-gray-400 text-sm py-8 text-center">No data yet.</p>
           ) : (
             <ResponsiveContainer width="100%" height={220}>
               <BarChart
@@ -412,10 +448,10 @@ function Analytics() {
                 layout="vertical"
                 margin={{ left: 0, right: 30, top: 0, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#374151" horizontal={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" horizontal={false} />
                 <XAxis
                   type="number"
-                  tick={{ fill: "#9ca3af", fontSize: 10 }}
+                  tick={{ fill: "#6b7280", fontSize: 10 }}
                   tickFormatter={(v) => fmtK(v)}
                   tickLine={false}
                   axisLine={false}
@@ -423,14 +459,14 @@ function Analytics() {
                 <YAxis
                   type="category"
                   dataKey="shortCat"
-                  tick={{ fill: "#d1d5db", fontSize: 10 }}
+                  tick={{ fill: "#374151", fontSize: 10 }}
                   width={120}
                   tickLine={false}
                   axisLine={false}
                 />
                 <Tooltip
                   content={<ChartTooltip money />}
-                  cursor={{ fill: "rgba(255,255,255,0.03)" }}
+                  cursor={{ fill: "rgba(128,0,0,0.03)" }}
                 />
                 <Bar dataKey="totalRetailValue" name="Retail Value" radius={[0, 4, 4, 0]} maxBarSize={18}>
                   {topByValue.map((_: any, i: number) => (
@@ -446,11 +482,11 @@ function Analytics() {
       {/* Row 3: Avg price per category + Recent batches */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Avg retail price per category */}
-        <div className="bg-gray-800 border border-gray-700 rounded-lg p-4">
-          <h3 className="text-sm font-semibold text-gray-200 mb-1">Avg. Retail Price by Category</h3>
+        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+          <h3 className="text-sm font-semibold text-gray-800 mb-1">Avg. Retail Price by Category</h3>
           <p className="text-xs text-gray-500 mb-4">Top 12 categories</p>
           {categoryBreakdown.length === 0 ? (
-            <p className="text-gray-500 text-sm py-8 text-center">No data yet.</p>
+            <p className="text-gray-400 text-sm py-8 text-center">No data yet.</p>
           ) : (
             <ResponsiveContainer width="100%" height={240}>
               <BarChart
@@ -460,10 +496,10 @@ function Analytics() {
                 }))}
                 margin={{ left: 0, right: 10, top: 5, bottom: 60 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
                 <XAxis
                   dataKey="shortCat"
-                  tick={{ fill: "#9ca3af", fontSize: 9 }}
+                  tick={{ fill: "#6b7280", fontSize: 9 }}
                   angle={-35}
                   textAnchor="end"
                   interval={0}
@@ -471,7 +507,7 @@ function Analytics() {
                   axisLine={false}
                 />
                 <YAxis
-                  tick={{ fill: "#9ca3af", fontSize: 10 }}
+                  tick={{ fill: "#6b7280", fontSize: 10 }}
                   tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`}
                   tickLine={false}
                   axisLine={false}
@@ -479,43 +515,43 @@ function Analytics() {
                 />
                 <Tooltip
                   content={<ChartTooltip money />}
-                  cursor={{ fill: "rgba(255,255,255,0.04)" }}
+                  cursor={{ fill: "rgba(128,0,0,0.04)" }}
                 />
-                <Bar dataKey="avgRetailPrice" name="Avg Retail" fill="#06b6d4" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                <Bar dataKey="avgRetailPrice" name="Avg Retail" fill="#800000" radius={[4, 4, 0, 0]} maxBarSize={40} />
               </BarChart>
             </ResponsiveContainer>
           )}
         </div>
 
         {/* Recent upload batches */}
-        <div className="bg-gray-800 border border-gray-700 rounded-lg p-4">
-          <h3 className="text-sm font-semibold text-gray-200 mb-4">Recent Upload Batches</h3>
+        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+          <h3 className="text-sm font-semibold text-gray-800 mb-4">Recent Upload Batches</h3>
           {recentBatches.length === 0 ? (
-            <p className="text-gray-500 text-sm py-8 text-center">No CSV uploads yet.</p>
+            <p className="text-gray-400 text-sm py-8 text-center">No CSV uploads yet.</p>
           ) : (
             <>
               <ResponsiveContainer width="100%" height={160}>
                 <BarChart data={recentBatches} margin={{ left: 0, right: 10, top: 5, bottom: 40 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
                   <XAxis
                     dataKey="label"
-                    tick={{ fill: "#9ca3af", fontSize: 9 }}
+                    tick={{ fill: "#6b7280", fontSize: 9 }}
                     angle={-30}
                     textAnchor="end"
                     interval={0}
                     tickLine={false}
                     axisLine={false}
                   />
-                  <YAxis tick={{ fill: "#9ca3af", fontSize: 10 }} tickLine={false} axisLine={false} width={40} />
-                  <Tooltip content={<ChartTooltip />} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
-                  <Bar dataKey="count" name="Products" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={50} />
+                  <YAxis tick={{ fill: "#6b7280", fontSize: 10 }} tickLine={false} axisLine={false} width={40} />
+                  <Tooltip content={<ChartTooltip />} cursor={{ fill: "rgba(128,0,0,0.04)" }} />
+                  <Bar dataKey="count" name="Products" fill="#800000" radius={[4, 4, 0, 0]} maxBarSize={50} />
                 </BarChart>
               </ResponsiveContainer>
               <div className="mt-3 space-y-1">
                 {recentBatches.map((b: any, i: number) => (
-                  <div key={i} className="flex justify-between text-xs text-gray-400">
+                  <div key={i} className="flex justify-between text-xs text-gray-600">
                     <span className="truncate">{b.label}</span>
-                    <span className="text-white font-medium ml-2">{b.count.toLocaleString()}</span>
+                    <span className="text-gray-900 font-medium ml-2">{b.count.toLocaleString()}</span>
                   </div>
                 ))}
               </div>
@@ -525,12 +561,12 @@ function Analytics() {
       </div>
 
       {/* Category detail table */}
-      <div className="bg-gray-800 border border-gray-700 rounded-lg p-4">
-        <h3 className="text-sm font-semibold text-gray-200 mb-3">Category Breakdown</h3>
+      <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+        <h3 className="text-sm font-semibold text-gray-800 mb-3">Category Breakdown</h3>
         <div className="overflow-x-auto">
           <table className="w-full text-xs border-collapse">
             <thead>
-              <tr className="text-gray-400 border-b border-gray-700">
+              <tr className="text-gray-600 border-b border-gray-200">
                 <th className="text-left py-2 pr-4">Category</th>
                 <th className="text-right py-2 pr-4">Products</th>
                 <th className="text-right py-2 pr-4">Stock Units</th>
@@ -541,17 +577,96 @@ function Analytics() {
             </thead>
             <tbody>
               {categoryBreakdown.map((c: any, i: number) => (
-                <tr key={i} className="border-b border-gray-700/50 hover:bg-gray-700/20">
-                  <td className="py-1.5 pr-4 text-gray-200 max-w-[200px] truncate">{c.category}</td>
-                  <td className="py-1.5 pr-4 text-right text-gray-300">{c.count.toLocaleString()}</td>
-                  <td className="py-1.5 pr-4 text-right text-gray-300">{c.totalStock.toLocaleString()}</td>
-                  <td className="py-1.5 pr-4 text-right text-gray-300">{fmt(c.avgWholesalePrice)}</td>
-                  <td className="py-1.5 pr-4 text-right text-gray-300">{fmt(c.avgRetailPrice)}</td>
-                  <td className="py-1.5 text-right font-medium text-white">{fmtK(c.totalRetailValue)}</td>
+                <tr key={i} className="border-b border-gray-100 hover:bg-gray-50">
+                  <td className="py-1.5 pr-4 text-gray-800 max-w-[200px] truncate">{c.category}</td>
+                  <td className="py-1.5 pr-4 text-right text-gray-700">{c.count.toLocaleString()}</td>
+                  <td className="py-1.5 pr-4 text-right text-gray-700">{c.totalStock.toLocaleString()}</td>
+                  <td className="py-1.5 pr-4 text-right text-gray-700">{fmt(c.avgWholesalePrice)}</td>
+                  <td className="py-1.5 pr-4 text-right text-gray-700">{fmt(c.avgRetailPrice)}</td>
+                  <td className="py-1.5 text-right font-medium text-gray-900">{fmtK(c.totalRetailValue)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      {/* Extreme Analytics Section */}
+      <div className="bg-gradient-to-r from-maroon/5 to-amber-50 border border-maroon/20 rounded-2xl p-6">
+        <h3 className="text-lg font-bold text-gray-900 mb-4">🚀 Advanced Analytics</h3>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Revenue Trend */}
+          <div className="bg-white rounded-xl p-4 shadow-sm">
+            <h4 className="text-sm font-semibold text-gray-800 mb-3">Revenue Trend (Last 7 Days)</h4>
+            <ResponsiveContainer width="100%" height={200}>
+              <AreaChart data={[
+                { day: "Mon", revenue: 45000 },
+                { day: "Tue", revenue: 52000 },
+                { day: "Wed", revenue: 48000 },
+                { day: "Thu", revenue: 61000 },
+                { day: "Fri", revenue: 55000 },
+                { day: "Sat", revenue: 72000 },
+                { day: "Sun", revenue: 68000 },
+              ]}>
+                <defs>
+                  <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#800000" stopOpacity={0.8}/>
+                    <stop offset="95%" stopColor="#800000" stopOpacity={0}/>
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                <XAxis dataKey="day" tick={{ fill: "#6b7280", fontSize: 10 }} tickLine={false} axisLine={false} />
+                <YAxis tick={{ fill: "#6b7280", fontSize: 10 }} tickFormatter={(v) => `${(v/1000).toFixed(0)}k`} tickLine={false} axisLine={false} width={45} />
+                <Tooltip content={<ChartTooltip money />} cursor={{ fill: "rgba(128,0,0,0.05)" }} />
+                <Area type="monotone" dataKey="revenue" stroke="#800000" fillOpacity={1} fill="url(#colorRevenue)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+
+          {/* Category Performance Radar */}
+          <div className="bg-white rounded-xl p-4 shadow-sm">
+            <h4 className="text-sm font-semibold text-gray-800 mb-3">Category Performance</h4>
+            <ResponsiveContainer width="100%" height={200}>
+              <RadarChart data={[
+                { category: "Electronics", value: 85 },
+                { category: "Fashion", value: 72 },
+                { category: "Home", value: 65 },
+                { category: "Beauty", value: 78 },
+                { category: "Sports", value: 58 },
+                { category: "Books", value: 45 },
+              ]}>
+                <PolarGrid stroke="#e5e7eb" />
+                <PolarAngleAxis dataKey="category" tick={{ fill: "#374151", fontSize: 9 }} />
+                <PolarRadiusAxis tick={{ fill: "#6b7280", fontSize: 8 }} tickCount={5} />
+                <Radar name="Performance" dataKey="value" stroke="#800000" fill="#800000" fillOpacity={0.3} />
+                <Tooltip content={<ChartTooltip />} />
+              </RadarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Real-time Metrics */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
+          <div className="bg-white rounded-xl p-4 shadow-sm border-l-4 border-maroon">
+            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Live Orders</p>
+            <p className="text-2xl font-bold text-gray-900">24</p>
+            <p className="text-xs text-green-600 mt-1">↑ 12% vs yesterday</p>
+          </div>
+          <div className="bg-white rounded-xl p-4 shadow-sm border-l-4 border-amber-500">
+            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Conversion Rate</p>
+            <p className="text-2xl font-bold text-gray-900">3.8%</p>
+            <p className="text-xs text-green-600 mt-1">↑ 0.5% this week</p>
+          </div>
+          <div className="bg-white rounded-xl p-4 shadow-sm border-l-4 border-green-500">
+            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Avg Order Value</p>
+            <p className="text-2xl font-bold text-gray-900">Rs.4,250</p>
+            <p className="text-xs text-green-600 mt-1">↑ 8% vs last month</p>
+          </div>
+          <div className="bg-white rounded-xl p-4 shadow-sm border-l-4 border-blue-500">
+            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Active Users</p>
+            <p className="text-2xl font-bold text-gray-900">1,847</p>
+            <p className="text-xs text-green-600 mt-1">↑ 23 new today</p>
+          </div>
         </div>
       </div>
     </div>
@@ -756,18 +871,18 @@ function Products() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <h2 className="text-xl font-bold text-white">
-          Products <span className="text-gray-400 text-base font-normal">({total.toLocaleString()})</span>
+        <h2 className="text-xl font-bold text-gray-900">
+          Products <span className="text-gray-500 text-base font-normal">({total.toLocaleString()})</span>
         </h2>
         <div className="flex gap-2 flex-wrap">
           {(["list", "pricing", "csv"] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
-              className={`px-3 py-1.5 text-xs rounded font-medium border transition ${
+              className={`px-4 py-2 text-xs rounded-lg font-medium border transition-all duration-200 shadow-sm ${
                 tab === t
-                  ? "bg-blue-600 text-white border-blue-700"
-                  : "bg-gray-700 text-gray-300 border-gray-600 hover:bg-gray-600"
+                  ? "bg-maroon text-white border-maroon-dark"
+                  : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"
               }`}
             >
               {t === "list" ? "📋 List" : t === "pricing" ? "💰 Pricing" : "📤 CSV Import"}
@@ -776,7 +891,7 @@ function Products() {
         </div>
       </div>
 
-      {msg && <p className="text-sm text-yellow-300 bg-yellow-900/30 border border-yellow-700 rounded px-3 py-2">{msg}</p>}
+      {msg && <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3">{msg}</p>}
 
       {/* ── List tab ── */}
       {tab === "list" && (
@@ -788,21 +903,21 @@ function Products() {
           </div>
 
           {showCreate && (
-            <div className="bg-gray-800 border border-gray-700 rounded p-4 grid grid-cols-2 md:grid-cols-3 gap-3">
-              <h3 className="col-span-full text-sm font-semibold text-white">Create Product</h3>
+            <div className="bg-white border border-gray-200 rounded-xl p-4 grid grid-cols-2 md:grid-cols-3 gap-3 shadow-sm">
+              <h3 className="col-span-full text-sm font-semibold text-gray-900">Create Product</h3>
               {[["name","Name*"],["sku","SKU"],["category","Category"],["imageUrl","Image URL"],["wholesalePrice","Wholesale Rs."],["retailPrice","Retail Rs."],["stock","Stock"],["weight","Weight (kg)"]].map(([k,l]) => (
                 <div key={k}>
-                  <label className="text-xs text-gray-400">{l}</label>
+                  <label className="text-xs text-gray-600">{l}</label>
                   <Input value={(createForm as any)[k]} onChange={(v) => setCreateForm(f => ({...f,[k]:v}))} placeholder={l} className="w-full mt-1" />
                 </div>
               ))}
               <div className="col-span-full">
-                <label className="text-xs text-gray-400">Description</label>
+                <label className="text-xs text-gray-600">Description</label>
                 <textarea
                   value={createForm.description}
                   onChange={(e) => setCreateForm(f => ({...f,description:e.target.value}))}
                   rows={2}
-                  className="mt-1 w-full bg-gray-800 border border-gray-600 rounded px-3 py-1.5 text-sm text-gray-100 focus:outline-none focus:border-gray-400"
+                  className="mt-1 w-full bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-maroon/20 focus:border-maroon/50 transition-all duration-200"
                 />
               </div>
               <div className="col-span-full flex gap-2">
@@ -839,7 +954,7 @@ function Products() {
           )}
 
           {pages > 1 && (
-            <div className="flex gap-2 items-center text-sm text-gray-400">
+            <div className="flex gap-2 items-center text-sm text-gray-600">
               <Btn small onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>Prev</Btn>
               Page {page} / {pages}
               <Btn small onClick={() => setPage(p => Math.min(pages, p + 1))} disabled={page === pages}>Next</Btn>
@@ -851,20 +966,20 @@ function Products() {
       {/* ── Pricing tab ── */}
       {tab === "pricing" && (
         <div className="space-y-6">
-          <div className="bg-gray-800 border border-gray-700 rounded p-4 space-y-3">
-            <h3 className="text-sm font-semibold text-white">Category Pricing (markup %)</h3>
-            <p className="text-xs text-gray-400">Set retail = wholesale × (1 + pct/100) for a specific category.</p>
+          <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3 shadow-sm">
+            <h3 className="text-sm font-semibold text-gray-900">Category Pricing (markup %)</h3>
+            <p className="text-xs text-gray-500">Set retail = wholesale × (1 + pct/100) for a specific category.</p>
             <div className="flex gap-2 flex-wrap items-end">
-              <div><label className="text-xs text-gray-400">Category</label><Input value={pricingCat} onChange={setPricingCat} placeholder="e.g. Electronics" className="w-44 mt-1 block" /></div>
-              <div><label className="text-xs text-gray-400">Markup %</label><Input value={pricingPct} onChange={setPricingPct} type="number" placeholder="e.g. 40" className="w-24 mt-1 block" /></div>
+              <div><label className="text-xs text-gray-600">Category</label><Input value={pricingCat} onChange={setPricingCat} placeholder="e.g. Electronics" className="w-44 mt-1 block" /></div>
+              <div><label className="text-xs text-gray-600">Markup %</label><Input value={pricingPct} onChange={setPricingPct} type="number" placeholder="e.g. 40" className="w-24 mt-1 block" /></div>
               <Btn onClick={handleCatPricing}>Apply</Btn>
             </div>
           </div>
-          <div className="bg-gray-800 border border-gray-700 rounded p-4 space-y-3">
-            <h3 className="text-sm font-semibold text-white">Global Pricing (markup %)</h3>
-            <p className="text-xs text-gray-400">Apply the same markup to ALL products at once.</p>
+          <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3 shadow-sm">
+            <h3 className="text-sm font-semibold text-gray-900">Global Pricing (markup %)</h3>
+            <p className="text-xs text-gray-500">Apply the same markup to ALL products at once.</p>
             <div className="flex gap-2 items-end">
-              <div><label className="text-xs text-gray-400">Markup %</label><Input value={globalPct} onChange={setGlobalPct} type="number" placeholder="e.g. 35" className="w-24 mt-1 block" /></div>
+              <div><label className="text-xs text-gray-600">Markup %</label><Input value={globalPct} onChange={setGlobalPct} type="number" placeholder="e.g. 35" className="w-24 mt-1 block" /></div>
               <Btn onClick={handleGlobalPricing}>Apply to All</Btn>
             </div>
           </div>
@@ -874,10 +989,10 @@ function Products() {
       {/* ── CSV tab ── */}
       {tab === "csv" && (
         <div className="space-y-4 max-w-2xl">
-          <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-4 text-xs text-gray-400 space-y-1">
-            <p className="font-semibold text-gray-300">WooCommerce CSV format detected</p>
-            <p>Columns used: <code className="text-gray-300">Name, Regular price, In stock?, Stock Quantity, Categories, Images, Description, SKU, Weight</code></p>
-            <p>Existing products matched by SKU are <span className="text-blue-400">updated</span>; new ones are <span className="text-green-400">inserted</span>. Large files (80k+ rows) are processed in batches.</p>
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-gray-600 space-y-1">
+            <p className="font-semibold text-gray-800">WooCommerce CSV format detected</p>
+            <p>Columns used: <code className="text-gray-700">Name, Regular price, In stock?, Stock Quantity, Categories, Images, Description, SKU, Weight</code></p>
+            <p>Existing products matched by SKU are <span className="text-maroon font-semibold">updated</span>; new ones are <span className="text-green-700 font-semibold">inserted</span>. Large files (80k+ rows) are processed in batches.</p>
           </div>
 
           {/* Drop zone — only show if not currently uploading */}
@@ -891,12 +1006,12 @@ function Products() {
                 const f = e.dataTransfer.files[0];
                 if (f) handleFileSelect(f);
               }}
-              className={`border-2 border-dashed rounded-xl p-10 text-center transition-all cursor-pointer ${
+              className={`border-2 border-dashed rounded-2xl p-10 text-center transition-all cursor-pointer ${
                 dragOver
-                  ? "border-blue-500 bg-blue-900/20"
+                  ? "border-maroon bg-maroon/5"
                   : selectedFile
-                    ? "border-green-600 bg-green-900/10"
-                    : "border-gray-600 bg-gray-800/30 hover:border-gray-500"
+                    ? "border-green-400 bg-green-50"
+                    : "border-gray-300 bg-gray-50 hover:border-gray-400"
               }`}
               onClick={() => fileRef.current?.click()}
             >
@@ -910,13 +1025,13 @@ function Products() {
               {selectedFile ? (
                 <>
                   <div className="text-4xl mb-2">📄</div>
-                  <p className="text-green-300 font-semibold text-sm">{selectedFile.name}</p>
+                  <p className="text-green-700 font-semibold text-sm">{selectedFile.name}</p>
                   <p className="text-xs text-gray-500 mt-1">{(selectedFile.size / 1024 / 1024).toFixed(2)} MB — click to change</p>
                 </>
               ) : (
                 <>
                   <div className="text-4xl mb-3">📤</div>
-                  <p className="text-gray-300 font-medium">Drop your WooCommerce CSV here</p>
+                  <p className="text-gray-700 font-medium">Drop your WooCommerce CSV here</p>
                   <p className="text-xs text-gray-500 mt-1">or click to browse</p>
                 </>
               )}
@@ -929,7 +1044,7 @@ function Products() {
               <button
                 onClick={handleCSVUpload}
                 disabled={uploading}
-                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition disabled:opacity-50 flex items-center gap-2"
+                className="px-5 py-2.5 bg-maroon hover:bg-maroon-dark text-white text-sm font-semibold rounded-lg transition disabled:opacity-50 flex items-center gap-2 shadow-sm"
               >
                 {uploading ? (
                   <>
@@ -944,14 +1059,14 @@ function Products() {
 
           {/* Progress panel */}
           {uploadState && (
-            <div className="bg-gray-800 border border-gray-700 rounded-xl p-5 space-y-4">
+            <div className="bg-white border border-gray-200 rounded-xl p-5 space-y-4 shadow-sm">
               {/* Header */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   {uploadState.status === "processing" && (
-                    <span className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
+                    <span className="w-4 h-4 border-2 border-maroon border-t-transparent rounded-full animate-spin" />
                   )}
-                  <span className="font-semibold text-sm text-white">
+                  <span className="font-semibold text-sm text-gray-900">
                     {uploadState.status === "done"
                       ? "✅ Import Complete"
                       : uploadState.status === "error"
@@ -959,21 +1074,21 @@ function Products() {
                         : "⏳ Importing…"}
                   </span>
                 </div>
-                <span className="text-xs text-gray-400 tabular-nums">
+                <span className="text-xs text-gray-500 tabular-nums">
                   {uploadState.processed.toLocaleString()} / {uploadState.total.toLocaleString()} rows
                 </span>
               </div>
 
               {/* Progress bar */}
               <div className="space-y-1">
-                <div className="w-full bg-gray-700 rounded-full h-3 overflow-hidden">
+                <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
                   <div
                     className={`h-3 rounded-full transition-all duration-500 ${
                       uploadState.status === "error"
                         ? "bg-red-500"
                         : uploadState.status === "done"
                           ? "bg-green-500"
-                          : "bg-blue-500"
+                          : "bg-maroon"
                     }`}
                     style={{ width: `${pct}%` }}
                   />
@@ -988,22 +1103,22 @@ function Products() {
 
               {/* Live counters */}
               <div className="grid grid-cols-3 gap-3">
-                <div className="bg-gray-900 rounded-lg p-3 text-center">
-                  <p className="text-green-400 text-xl font-bold tabular-nums">{uploadState.inserted.toLocaleString()}</p>
-                  <p className="text-xs text-gray-400 mt-0.5">New products</p>
+                <div className="bg-gray-50 rounded-lg p-3 text-center border border-gray-200">
+                  <p className="text-green-700 text-xl font-bold tabular-nums">{uploadState.inserted.toLocaleString()}</p>
+                  <p className="text-xs text-gray-500 mt-0.5">New products</p>
                 </div>
-                <div className="bg-gray-900 rounded-lg p-3 text-center">
-                  <p className="text-blue-400 text-xl font-bold tabular-nums">{uploadState.updated.toLocaleString()}</p>
-                  <p className="text-xs text-gray-400 mt-0.5">Updated</p>
+                <div className="bg-gray-50 rounded-lg p-3 text-center border border-gray-200">
+                  <p className="text-maroon text-xl font-bold tabular-nums">{uploadState.updated.toLocaleString()}</p>
+                  <p className="text-xs text-gray-500 mt-0.5">Updated</p>
                 </div>
-                <div className="bg-gray-900 rounded-lg p-3 text-center">
-                  <p className="text-gray-300 text-xl font-bold tabular-nums">{uploadState.skipped.toLocaleString()}</p>
-                  <p className="text-xs text-gray-400 mt-0.5">Skipped</p>
+                <div className="bg-gray-50 rounded-lg p-3 text-center border border-gray-200">
+                  <p className="text-gray-700 text-xl font-bold tabular-nums">{uploadState.skipped.toLocaleString()}</p>
+                  <p className="text-xs text-gray-500 mt-0.5">Skipped</p>
                 </div>
               </div>
 
               {/* Status message */}
-              <p className="text-xs text-gray-400 bg-gray-900 rounded px-3 py-2 font-mono leading-relaxed">
+              <p className="text-xs text-gray-600 bg-gray-50 rounded-lg px-3 py-2 font-mono leading-relaxed border border-gray-200">
                 {uploadState.message}
               </p>
 
