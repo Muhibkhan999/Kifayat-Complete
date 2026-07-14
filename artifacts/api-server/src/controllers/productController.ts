@@ -49,7 +49,31 @@ export const getPublicProducts = getProducts;
 // ── GET /api/products/categories ─────────────────────────────────────────────
 export const getCategories = async (_req: Request, res: Response) => {
   try {
-    const categories = await Category.find().sort({ name: 1 }).lean();
+    // Aggregate categories with real product counts from the products collection
+    const aggregated = await Product.aggregate([
+      { $match: { stock: { $gt: 0 }, category: { $exists: true, $ne: "" } } },
+      { $group: { _id: "$category", productCount: { $sum: 1 } } },
+      { $sort: { _id: 1 } },
+    ]);
+
+    const categories = aggregated.map((c) => ({
+      _id: c._id,
+      name: c._id,
+      slug: c._id.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
+      productCount: c.productCount,
+    }));
+
+    // Upsert into Category collection for reference
+    await Promise.all(
+      categories.map((cat) =>
+        Category.findOneAndUpdate(
+          { name: cat.name },
+          { $setOnInsert: { name: cat.name, slug: cat.slug } },
+          { upsert: true }
+        )
+      )
+    );
+
     return res.status(200).json({ success: true, categories });
   } catch (err) {
     return res.status(500).json({ success: false, message: "Failed to fetch categories." });

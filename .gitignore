@@ -48,3 +48,42 @@ Thumbs.db
 .cache/
 .local/
 server.log
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+*.pid
+
+# Build scripts and artifacts
+*.bat
+*.cmd
+*.sh
+*.ps1
+build*.js
+build*.mjs
+build*.cjs
+do_*.js
+do_*.mjs
+do_*.cjs
+install_*.mjs
+install_*.cjs
+launch*.mjs
+rebuild*
+run-*
+start-*
+wrapper.sh
+full_build.mjs
+build-api.*
+build-output.txt
+build-status.txt
+nul
+test.txt
+t.js
+api.pid
+server.pid
+frontend.pid
+frontend.log
