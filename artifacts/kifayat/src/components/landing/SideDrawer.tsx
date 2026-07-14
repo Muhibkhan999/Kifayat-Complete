@@ -2,11 +2,13 @@ import { Link } from "wouter";
 import { AnimatePresence, motion } from "framer-motion";
 import { X, ArrowUpRight } from "lucide-react";
 import { useDrawerOpen, uiStore } from "@/lib/ui-store";
-import { categories } from "@/lib/shop-data";
+import { useCategories } from "@/hooks/use-categories";
 
 export function SideDrawer() {
   const open = useDrawerOpen();
   const close = () => uiStore.setDrawer(false);
+  const { data: catData } = useCategories();
+  const categories = catData ?? [];
 
   return (
     <AnimatePresence>
@@ -18,6 +20,7 @@ export function SideDrawer() {
           exit={{ x: "-100%" }}
           transition={{ duration: 0.75, ease: [0.76, 0, 0.24, 1] }}
           className="fixed top-0 left-0 h-screen w-[88vw] sm:w-[440px] lg:w-[520px] z-[80] bg-coal text-bone overflow-y-auto will-change-transform"
+          data-lenis-prevent
         >
           <div className="flex items-center justify-between px-6 lg:px-10 h-16 lg:h-20 border-b border-bone/10">
             <span className="eyebrow text-bone/50">§ Index</span>

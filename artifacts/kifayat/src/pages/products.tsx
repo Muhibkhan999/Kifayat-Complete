@@ -1,7 +1,8 @@
 import { Link } from "wouter";
 import { PageShell, PageHeader } from "@/components/landing/PageShell";
 import { ProductCard } from "@/components/shop/ProductCard";
-import { categories, products as seedProducts } from "@/lib/shop-data";
+import { products as seedProducts } from "@/lib/shop-data";
+import { useCategories } from "@/hooks/use-categories";
 import { SlidersHorizontal, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -19,11 +20,13 @@ export default function ProductsPage() {
   const [selectedCats, setCats] = useState<string[]>([]);
   const [sort, setSort] = useState("popular");
   const [open, setOpen] = useState(false);
+  const { data: catData } = useCategories();
+  const categories = catData ?? [];
 
   const { data, isLoading } = useQuery({
     queryKey: ["products", "all", sort, selectedCats],
     queryFn: () => {
-      const catParam = selectedCats.length === 1 ? `&category=${selectedCats[0]}` : "";
+      const catParam = selectedCats.length === 1 ? `&category=${encodeURIComponent(selectedCats[0])}` : "";
       return api.get<{ products: ApiProduct[]; total: number }>(`/products?limit=48&sort=${sort}${catParam}`);
     },
     staleTime: 60_000,
@@ -48,8 +51,8 @@ export default function ProductsPage() {
         )
         .map((p) => ({ slug: p.slug, name: p.name, brand: p.brand, price: p.price, oldPrice: p.oldPrice, image: p.image, badge: p.badge }));
 
-  const toggleCat = (slug: string) =>
-    setCats((cs) => cs.includes(slug) ? cs.filter((c) => c !== slug) : [...cs, slug]);
+  const toggleCat = (catName: string) =>
+    setCats((cs) => cs.includes(catName) ? cs.filter((c) => c !== catName) : [...cs, catName]);
 
   const Filters = (
     <aside className="space-y-6">
@@ -57,11 +60,11 @@ export default function ProductsPage() {
         <h3 className="font-display italic text-2xl mb-4">Category</h3>
         <ul className="space-y-2 text-sm">
           {categories.map((c) => (
-            <li key={c.slug}>
+            <li key={c._id}>
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={selectedCats.includes(c.slug)} onChange={() => toggleCat(c.slug)} className="size-4 accent-[color:var(--color-primary)]" />
+                <input type="checkbox" checked={selectedCats.includes(c.name)} onChange={() => toggleCat(c.name)} className="size-4 accent-[color:var(--color-primary)]" />
                 <span>{c.name}</span>
-                <span className="ml-auto eyebrow text-coal/40">{c.count}</span>
+                <span className="ml-auto eyebrow text-coal/40">{c.productCount || ""}</span>
               </label>
             </li>
           ))}
@@ -110,7 +113,7 @@ export default function ProductsPage() {
 
       {open && (
         <div className="lg:hidden fixed inset-0 z-50 bg-coal/40" onClick={() => setOpen(false)}>
-          <div className="absolute right-0 top-0 bottom-0 w-80 max-w-[85vw] bg-bone p-6 overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div className="absolute right-0 top-0 bottom-0 w-80 max-w-[85vw] bg-bone p-6 overflow-y-auto" onClick={(e) => e.stopPropagation()} data-lenis-prevent>
             <div className="flex justify-between items-center mb-6">
               <h2 className="font-display italic text-2xl">Filters</h2>
               <button onClick={() => setOpen(false)}><X className="size-5" /></button>

@@ -13,6 +13,7 @@ export function SmoothScroll() {
     import("lenis").then(({ default: Lenis }) => {
       if (cancelled) return;
       const lenis = new Lenis({ lerp: 0.095, smoothWheel: true, wheelMultiplier: 0.88, touchMultiplier: 1.1, syncTouch: false });
+      (window as any).__lenis = lenis;
       const loop = (time: number) => { lenis.raf(time); raf = requestAnimationFrame(loop); };
       raf = requestAnimationFrame(loop);
       cleanup = () => { cancelAnimationFrame(raf); lenis.destroy(); };

@@ -2,6 +2,7 @@ import { Switch, Route } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";
+import { ScrollToTop } from "@/components/motion/ScrollToTop";
 import { FlyToCart } from "@/components/motion/FlyToCart";
 
 // Pages
@@ -31,6 +32,7 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <SmoothScroll />
+      <ScrollToTop />
       <FlyToCart />
       <Toaster position="top-right" richColors closeButton />
       <Switch>
